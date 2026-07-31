@@ -1,0 +1,9 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: notification-service
+
+temporal:
+  serviceAddress: 127.0.0.1:7233

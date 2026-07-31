@@ -1,0 +1,49 @@
+version: "3.8"
+
+services:
+  # ---- Postgres: one database per service (schema-per-service, not shared) ----
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./init-db:/docker-entrypoint-initdb.d
+      - pgdata:/var/lib/postgresql/data
+
+  # ---- Cache for inventory reservations (TTL-backed) ----
+  # Swap this service for Infinispan or Ignite if preferred -- only RedisConfig.java
+  # and InventoryActivitiesImpl's cache calls would need to change.
+  redis:
+    image: redis:7
+    command: redis-server --notify-keyspace-events Ex
+    ports:
+      - "6379:6379"
+
+  # ---- Temporal server (dev-mode, its own embedded Postgres persistence) ----
+  temporal:
+    image: temporalio/auto-setup:1.24
+    ports:
+      - "7233:7233"
+    environment:
+      - DB=postgres12
+      - DB_PORT=5432
+      - POSTGRES_USER=postgres
+      - POSTGRES_PWD=postgres
+      - POSTGRES_SEEDS=postgres
+    depends_on:
+      - postgres
+
+  temporal-ui:
+    image: temporalio/ui:2.26
+    ports:
+      - "8088:8080"
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+    depends_on:
+      - temporal
+
+volumes:
+  pgdata:
